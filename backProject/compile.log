@@ -1,0 +1,8 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -----------------< cn.itcast.backProject:backProject >------------------
+[INFO] Building backProject 0.0.1-SNAPSHOT
+[INFO] --------------------------------[ jar ]---------------------------------
+Downloading from aliyun-maven: http://172.16.0.48:8081/nexus/repository/maven-public/org/apache/tomcat/embed/tomcat-embed-el/11.0.20/tomcat-embed-el-11.0.20.pom
+Downloading from nexus-snapshots: http://172.16.0.48:8081/nexus/content/groups/public-snapshots/org/apache/tomcat/embed/tomcat-embed-el/11.0.20/tomcat-embed-el-11.0.20.pom
+终止批处理操作吗(Y/N)? 
