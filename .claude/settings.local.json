@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(dir /s /b \"E:\\\\bishe\\\\all_test\\\\backProject\\\\src\\\\main\\\\java\\\\cn\\\\itcast\\\\backproject\\\\module\\\\pattern\")"
+      "Bash(dir /s /b \"E:\\\\bishe\\\\all_test\\\\backProject\\\\src\\\\main\\\\java\\\\cn\\\\itcast\\\\backproject\\\\module\\\\pattern\")",
+      "WebSearch",
+      "WebFetch(domain:repo1.maven.org)"
     ]
   }
 }
