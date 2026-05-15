@@ -1,0 +1,181 @@
+spring:
+  application:
+    name: backProject
+
+  # ==================== Kafka 配置 ====================
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:test-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        max.poll.records: 500
+    topics:
+      test: ${KAFKA_TOPIC_TEST:test-topic}
+      dlq: ${KAFKA_TOPIC_DLQ:test-topic-dlq}
+
+  # ==================== Elasticsearch 配置 ====================
+  elasticsearch:
+    uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
+    username: ${ELASTICSEARCH_USERNAME:}
+    password: ${ELASTICSEARCH_PASSWORD:}
+    connection-timeout: ${ELASTICSEARCH_CONNECT_TIMEOUT:5000}
+    socket-timeout: ${ELASTICSEARCH_SOCKET_TIMEOUT:60000}
+
+  # ==================== Redis 配置 ====================
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: ${REDIS_TIMEOUT:3000}
+      lettuce:
+        pool:
+          max-active: ${REDIS_POOL_MAX_ACTIVE:20}
+          max-idle: ${REDIS_POOL_MAX_IDLE:10}
+          min-idle: ${REDIS_POOL_MIN_IDLE:5}
+          max-wait: ${REDIS_POOL_MAX_WAIT:3000}
+  # Redisson配置（放在自定义命名空间下避免重复）
+  redisson:
+    config: |
+      singleServerConfig:
+        address: "redis://${REDIS_HOST:localhost}:${REDIS_PORT:6379}"
+        password: ${REDIS_PASSWORD:}
+        database: ${REDIS_DATABASE:0}
+        connectionMinimumIdleSize: ${REDIS_POOL_MIN_IDLE:5}
+        connectionPoolSize: ${REDIS_POOL_MAX_ACTIVE:20}
+
+  # ==================== MySQL 配置 ====================
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:101.43.39.241}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:test}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:MySQL8@SecurePwd!2024}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:20}
+      minimum-idle: ${HIKARI_MIN_IDLE:5}
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT:30000}
+      idle-timeout: ${HIKARI_IDLE_TIMEOUT:600000}
+      max-lifetime: ${HIKARI_MAX_LIFETIME:1800000}
+      pool-name: ${HIKARI_POOL_NAME:HikariCP-Pool}
+      register-mbeans: true
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  # ==================== 服务器配置 ====================
+  server:
+    port: ${SERVER_PORT:8080}
+
+# ==================== 自定义配置 ====================
+app:
+  # 并发模块配置
+  concurrency:
+    thread-pool:
+      core-size: ${THREAD_POOL_CORE_SIZE:4}
+      max-size: ${THREAD_POOL_MAX_SIZE:8}
+      queue-capacity: ${THREAD_POOL_QUEUE_CAPACITY:10}
+    producer-consumer:
+      queue-capacity: ${PC_QUEUE_CAPACITY:10}
+      producer-count: ${PC_PRODUCER_COUNT:3}
+      producer-delay-ms: ${PC_PRODUCER_DELAY_MS:50}
+      consumer-count: ${PC_CONSUMER_COUNT:2}
+      consumer-min-delay-ms: ${PC_CONSUMER_MIN_DELAY_MS:10}
+      consumer-max-delay-ms: ${PC_CONSUMER_MAX_DELAY_MS:200}
+
+  # JVM模块配置
+  jvm:
+    memory-leak:
+      interval-ms: ${MEMORY_LEAK_INTERVAL_MS:100}
+      object-size-mb: ${MEMORY_LEAK_OBJECT_SIZE_MB:1}
+      duration-seconds: ${MEMORY_LEAK_DURATION_SECONDS:30}
+    gc:
+      serial-full-gc-xmx: ${GC_SERIAL_FULL_GC_XMX:128m}
+      promotion-failure-xmn: ${GC_PROMOTION_FAILURE_XMN:16m}
+    dump:
+      path: ${HEAP_DUMP_PATH:./heapdump.hprof}
+      mat-command: ${MAT_COMMAND:mat.bat}
+
+  # 设计模式模块配置
+  pattern:
+    chain:
+      fast-retry: ${CHAIN_FAST_RETRY:3}
+      safe-retry: ${CHAIN_SAFE_RETRY:5}
+    strategy:
+      sleep-delay-ms: ${STRATEGY_SLEEP_DELAY_MS:5}
+    request-count: ${PATTERN_REQUEST_COUNT:20}
+
+  # Kafka模块配置
+  kafka:
+    producer:
+      batch-size: ${KAFKA_PRODUCER_BATCH_SIZE:16384}
+      linger-ms: ${KAFKA_PRODUCER_LINGER_MS:0}
+    consumer:
+      poll-timeout-ms: ${KAFKA_CONSUMER_POLL_TIMEOUT:1000}
+    test:
+      message-count: ${KAFKA_TEST_MESSAGE_COUNT:100000}
+      topic-test: ${KAFKA_TOPIC_TEST:test-topic}
+      topic-dlq: ${KAFKA_TOPIC_DLQ:test-topic-dlq}
+      retry-times: ${KAFKA_RETRY_TIMES:3}
+
+  # Elasticsearch模块配置
+  elasticsearch:
+    bulk:
+      flush-interval-seconds: ${ES_BULK_FLUSH_INTERVAL:5}
+      bulk-actions: ${ES_BULK_ACTIONS:1000}
+    test:
+      index-name: ${ES_TEST_INDEX:test-logs}
+      document-count: ${ES_TEST_DOCUMENT_COUNT:50000}
+    query:
+      timeout-seconds: ${ES_QUERY_TIMEOUT:30}
+
+  # Redis模块配置
+  redis:
+    lock:
+      wait-timeout-ms: ${REDIS_LOCK_WAIT_TIMEOUT:3000}
+      lease-timeout-ms: ${REDIS_LOCK_LEASE_TIMEOUT:10000}
+    cache:
+      null-value-ttl-seconds: ${REDIS_NULL_VALUE_TTL:60}
+    delay-queue:
+      poll-interval-ms: ${REDIS_DELAY_QUEUE_POLL_INTERVAL:1000}
+    test:
+      stock-key: ${REDIS_TEST_STOCK_KEY:stock:product1}
+      thread-count: ${REDIS_TEST_THREAD_COUNT:10}
+
+  # MySQL模块配置
+  mysql:
+    batch:
+      insert-count: ${MYSQL_BATCH_INSERT_COUNT:10000}
+    connection:
+      leak-threshold-ms: ${MYSQL_CONNECTION_LEAK_THRESHOLD:3000}
+    test:
+      slow-query-limit: ${MYSQL_SLOW_QUERY_LIMIT:1000}
+
+# ==================== 日志配置 ====================
+logging:
+  level:
+    root: INFO
+    cn.itcast.backProject: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
