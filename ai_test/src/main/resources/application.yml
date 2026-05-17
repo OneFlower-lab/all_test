@@ -45,6 +45,11 @@ file:
   upload:
     path: ./uploads/
 
+# Python 微服务配置
+python:
+  service:
+    url: http://localhost:8001
+
 langchain4j:
   open-ai:
     chat-model:

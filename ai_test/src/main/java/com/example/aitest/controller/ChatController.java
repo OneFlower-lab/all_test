@@ -6,8 +6,10 @@ import com.example.aitest.service.OrchestratorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
+@Slf4j
 @Tag(name = "FinMind 智能投研", description = "多Agent协作投研分析主接口，包含分析、聊天、对话历史管理")
 @RestController
 @RequestMapping("/api/finmind")
@@ -26,11 +28,32 @@ public class ChatController {
     public AgentResult analyze(
             @Parameter(description = "分析问题，如：分析贵州茅台近期走势") @RequestParam String query,
             @Parameter(description = "会话ID，用于对话记忆隔离") @RequestParam(defaultValue = "default") String sessionId) {
+
+        log.info("╔═══════════════════════════════════════════════════════════════");
+        log.info("║ [ChatController] 收到投研分析请求");
+        log.info("║ 会话ID: {}", sessionId);
+        log.info("║ 用户问题: {}", query);
+        log.info("╚═══════════════════════════════════════════════════════════════");
+
         memoryService.addMessage(sessionId, "user", query);
+        log.info("  → 已保存用户消息到内存");
+
+        log.info("  → 调用 OrchestratorService.executeAnalysis()");
         AgentResult result = orchestratorService.executeAnalysis(query);
+
         if (result.isSuccess()) {
+            log.info("  ✓ 分析成功");
             memoryService.addMessage(sessionId, "assistant", result.getContent());
+            log.info("  → 已保存 AI 回复到内存");
+        } else {
+            log.error("  ✗ 分析失败: {}", result.getErrorMessage());
         }
+
+        log.info("╔═══════════════════════════════════════════════════════════════");
+        log.info("║ [ChatController] 投研分析完成");
+        log.info("║ 结果: {}", result.isSuccess() ? "成功" : "失败");
+        log.info("╚═══════════════════════════════════════════════════════════════");
+
         return result;
     }
 
@@ -39,11 +62,32 @@ public class ChatController {
     public AgentResult chat(
             @Parameter(description = "聊天内容") @RequestParam String query,
             @Parameter(description = "会话ID") @RequestParam(defaultValue = "default") String sessionId) {
+
+        log.info("╔═══════════════════════════════════════════════════════════════");
+        log.info("║ [ChatController] 收到聊天请求");
+        log.info("║ 会话ID: {}", sessionId);
+        log.info("║ 用户消息: {}", query);
+        log.info("╚═══════════════════════════════════════════════════════════════");
+
         memoryService.addMessage(sessionId, "user", query);
+        log.info("  → 已保存用户消息到内存");
+
+        log.info("  → 调用 OrchestratorService.executeAnalysis()");
         AgentResult result = orchestratorService.executeAnalysis(query);
+
         if (result.isSuccess()) {
+            log.info("  ✓ 聊天成功");
             memoryService.addMessage(sessionId, "assistant", result.getContent());
+            log.info("  → 已保存 AI 回复到内存");
+        } else {
+            log.error("  ✗ 聊天失败: {}", result.getErrorMessage());
         }
+
+        log.info("╔═══════════════════════════════════════════════════════════════");
+        log.info("║ [ChatController] 聊天完成");
+        log.info("║ 结果: {}", result.isSuccess() ? "成功" : "失败");
+        log.info("╚═══════════════════════════════════════════════════════════════");
+
         return result;
     }
 
@@ -51,6 +95,7 @@ public class ChatController {
     @GetMapping("/history")
     public Object getHistory(
             @Parameter(description = "会话ID") @RequestParam(defaultValue = "default") String sessionId) {
+        log.info("获取对话历史: {}", sessionId);
         return memoryService.getHistory(sessionId);
     }
 
@@ -58,7 +103,9 @@ public class ChatController {
     @DeleteMapping("/history")
     public String clearHistory(
             @Parameter(description = "会话ID") @RequestParam(defaultValue = "default") String sessionId) {
+        log.info("清除对话历史: {}", sessionId);
         memoryService.clearHistory(sessionId);
         return "对话历史已清除";
     }
 }
+
