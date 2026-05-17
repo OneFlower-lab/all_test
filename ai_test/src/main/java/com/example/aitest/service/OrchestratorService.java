@@ -8,6 +8,12 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * 编排服务 - 协调多个Agent协作完成投研分析任务
@@ -19,6 +25,7 @@ public class OrchestratorService {
     private final ResearchAgent researchAgent;
     private final DataAgent dataAgent;
     private final ReportAgent reportAgent;
+    private final ExecutorService executorService = Executors.newFixedThreadPool(2);
 
     public OrchestratorService(ResearchAgent researchAgent, DataAgent dataAgent, ReportAgent reportAgent) {
         this.researchAgent = researchAgent;
@@ -28,21 +35,42 @@ public class OrchestratorService {
 
     /**
      * 执行完整的投研分析流程
-     * 流程：Research Agent 检索 → Data Agent 分析 → Report Agent 生成报告
+     * 流程：Research Agent 和 Data Agent 并行执行 → Report Agent 生成报告
+     * 优化：ResearchAgent 和 DataAgent 并行调用，减少总耗时
      */
     public AgentResult executeAnalysis(String query) {
-        List<AgentResult> results = new ArrayList<>();
+        try {
+            // 并行调用 ResearchAgent 和 DataAgent
+            Future<AgentResult> researchFuture = executorService.submit(() ->
+                researchAgent.analyze("请检索与以下问题相关的研报和新闻观点：" + query)
+            );
+            Future<AgentResult> dataFuture = executorService.submit(() ->
+                dataAgent.analyze("请对以下问题进行数据分析：" + query)
+            );
 
-        // Step 1: Research Agent 检索相关研报和新闻
-        AgentResult researchResult = researchAgent.analyze("请检索与以下问题相关的研报和新闻观点：" + query);
-        results.add(researchResult);
+            // 等待两个任务完成（超时时间 120 秒）
+            AgentResult researchResult = researchFuture.get(120, TimeUnit.SECONDS);
+            AgentResult dataResult = dataFuture.get(120, TimeUnit.SECONDS);
 
-        // Step 2: Data Agent 分析数据
-        AgentResult dataResult = dataAgent.analyze("请对以下问题进行数据分析：" + query);
-        results.add(dataResult);
+            List<AgentResult> results = new ArrayList<>();
+            results.add(researchResult);
+            results.add(dataResult);
 
-        // Step 3: Report Agent 汇总生成报告
-        AgentResult reportResult = reportAgent.generateReport(results);
-        return reportResult;
+            // Step 3: Report Agent 汇总生成报告
+            AgentResult reportResult = reportAgent.generateReport(results);
+            return reportResult;
+        } catch (TimeoutException e) {
+            return AgentResult.builder()
+                    .agentName("OrchestratorService")
+                    .success(false)
+                    .errorMessage("执行超时（120秒）: " + e.getMessage())
+                    .build();
+        } catch (InterruptedException | ExecutionException e) {
+            return AgentResult.builder()
+                    .agentName("OrchestratorService")
+                    .success(false)
+                    .errorMessage("执行异常: " + e.getMessage())
+                    .build();
+        }
     }
 }

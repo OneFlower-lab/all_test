@@ -2,7 +2,7 @@ package com.example.aitest.agent;
 
 import com.example.aitest.model.AgentResult;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.model.function.FunctionCallback;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -16,18 +16,17 @@ public class ResearchAgent {
 
     private final ChatClient chatClient;
 
-    public ResearchAgent(ChatClient.Builder chatClientBuilder, List<FunctionCallback> finmindFunctions) {
+    public ResearchAgent(ChatClient.Builder chatClientBuilder, List<ToolCallback> finmindFunctions) {
         this.chatClient = chatClientBuilder
                 .defaultSystem("你是一个专业的投研分析师，擅长从研报和新闻中提取关键信息和观点。" +
                         "你可以使用工具来搜索新闻和检索知识库中的研报。" +
                         "请基于工具返回的真实数据进行分析，不要编造数据。")
-                .defaultFunctions(finmindFunctions.stream()
-                        .filter(f -> f.getName().equals("searchNews")
-                                || f.getName().equals("getIndustryNews")
-                                || f.getName().equals("searchKnowledgeBase")
-                                || f.getName().equals("searchReports"))
-                        .map(FunctionCallback::getName)
-                        .toArray(String[]::new))
+                .defaultToolCallbacks(finmindFunctions.stream()
+                        .filter(f -> f.getToolDefinition().name().equals("searchNews")
+                                || f.getToolDefinition().name().equals("getIndustryNews")
+                                || f.getToolDefinition().name().equals("searchKnowledgeBase")
+                                || f.getToolDefinition().name().equals("searchReports"))
+                        .toArray(ToolCallback[]::new))
                 .build();
     }
 

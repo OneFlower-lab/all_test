@@ -3,11 +3,12 @@ package com.example.aitest.controller;
 import com.example.aitest.model.AgentResult;
 import com.example.aitest.service.MemoryService;
 import com.example.aitest.service.OrchestratorService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * 统一聊天入口 - FinMind 智能投研分析的主接口
- */
+@Tag(name = "FinMind 智能投研", description = "多Agent协作投研分析主接口，包含分析、聊天、对话历史管理")
 @RestController
 @RequestMapping("/api/finmind")
 public class ChatController {
@@ -20,57 +21,43 @@ public class ChatController {
         this.memoryService = memoryService;
     }
 
-    /**
-     * 投研分析接口 - 输入问题，多Agent协作生成投研报告
-     * 示例：/api/finmind/analyze?query=分析贵州茅台近期走势
-     */
+    @Operation(summary = "投研分析", description = "输入问题，系统自动调度 ResearchAgent → DataAgent → ReportAgent 协作生成投研报告。Agent会通过Function Calling自动调用工具获取数据。")
     @GetMapping("/analyze")
-    public AgentResult analyze(@RequestParam String query,
-                               @RequestParam(defaultValue = "default") String sessionId) {
-        // 记录用户消息
+    public AgentResult analyze(
+            @Parameter(description = "分析问题，如：分析贵州茅台近期走势") @RequestParam String query,
+            @Parameter(description = "会话ID，用于对话记忆隔离") @RequestParam(defaultValue = "default") String sessionId) {
         memoryService.addMessage(sessionId, "user", query);
-
-        // 执行多Agent协作分析
         AgentResult result = orchestratorService.executeAnalysis(query);
-
-        // 记录AI回复
         if (result.isSuccess()) {
             memoryService.addMessage(sessionId, "assistant", result.getContent());
         }
-
         return result;
     }
 
-    /**
-     * 简单聊天接口 - 不走多Agent流程，直接对话
-     */
+    @Operation(summary = "简单聊天", description = "不走完整多Agent流程的简单对话接口，当前暂时也走多Agent流程")
     @GetMapping("/chat")
-    public AgentResult chat(@RequestParam String query,
-                            @RequestParam(defaultValue = "default") String sessionId) {
+    public AgentResult chat(
+            @Parameter(description = "聊天内容") @RequestParam String query,
+            @Parameter(description = "会话ID") @RequestParam(defaultValue = "default") String sessionId) {
         memoryService.addMessage(sessionId, "user", query);
-
-        // 暂时直接用 ResearchAgent 回答
         AgentResult result = orchestratorService.executeAnalysis(query);
-
         if (result.isSuccess()) {
             memoryService.addMessage(sessionId, "assistant", result.getContent());
         }
         return result;
     }
 
-    /**
-     * 获取对话历史
-     */
+    @Operation(summary = "获取对话历史", description = "根据会话ID获取该会话的所有历史消息记录")
     @GetMapping("/history")
-    public Object getHistory(@RequestParam(defaultValue = "default") String sessionId) {
+    public Object getHistory(
+            @Parameter(description = "会话ID") @RequestParam(defaultValue = "default") String sessionId) {
         return memoryService.getHistory(sessionId);
     }
 
-    /**
-     * 清除对话历史
-     */
+    @Operation(summary = "清除对话历史", description = "清除指定会话的所有历史消息")
     @DeleteMapping("/history")
-    public String clearHistory(@RequestParam(defaultValue = "default") String sessionId) {
+    public String clearHistory(
+            @Parameter(description = "会话ID") @RequestParam(defaultValue = "default") String sessionId) {
         memoryService.clearHistory(sessionId);
         return "对话历史已清除";
     }
