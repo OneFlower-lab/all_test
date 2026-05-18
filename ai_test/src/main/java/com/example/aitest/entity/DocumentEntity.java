@@ -27,6 +27,7 @@ public class DocumentEntity {
     private String fileName;           // 文件名
     private String fileType;           // 文件类型（pdf、docx、txt等）
     private Long fileSize;             // 文件大小（字节）
+    private String fileHash;           // 文件 SHA-256 哈希，用于重复上传校验
     private String filePath;           // 文件存储路径
     private String status;             // 处理状态（uploading、processing、vectorized、failed）
     private Integer chunkCount;        // 分块数量

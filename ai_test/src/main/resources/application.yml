@@ -15,6 +15,12 @@ spring:
         options:
           model: deepseek-chat
           temperature: 0.7
+      embedding:
+        api-key: ${embedding.api-key}
+        base-url: ${embedding.base-url}
+        embeddings-path: /v1/embeddings
+        options:
+          model: ${embedding.model:text-embedding-3-small}
       # 增加超时时间（单位毫秒）
       connect-timeout: 30000
       read-timeout: 120000
@@ -49,6 +55,13 @@ file:
 python:
   service:
     url: http://localhost:8001
+
+# Embedding 中转服务配置
+# API Key 建议放到 application-secret.yml 或环境变量，避免提交到仓库
+embedding:
+  api-key: ${EMBEDDING_API_KEY:}
+  base-url: ${EMBEDDING_BASE_URL:https://api.xueai.me}
+  model: ${EMBEDDING_MODEL:text-embedding-3-small}
 
 langchain4j:
   open-ai:

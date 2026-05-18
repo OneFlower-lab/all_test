@@ -3,6 +3,7 @@ package com.example.aitest.service;
 import com.example.aitest.entity.DocumentChunkEntity;
 import com.example.aitest.mapper.DocumentChunkMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -11,17 +12,17 @@ import java.util.stream.Collectors;
 
 /**
  * RAG 检索服务 - 语义检索 + Rerank
- * 从向量库中检索最相关的文档片段
+ * 使用 Spring AI EmbeddingModel 生成查询向量，从向量库中检索最相关的文档片段
  */
 @Slf4j
 @Service
 public class RagSearchService {
 
-    private final StockDataService stockDataService;
+    private final EmbeddingModel embeddingModel;
     private final DocumentChunkMapper documentChunkMapper;
 
-    public RagSearchService(StockDataService stockDataService, DocumentChunkMapper documentChunkMapper) {
-        this.stockDataService = stockDataService;
+    public RagSearchService(EmbeddingModel embeddingModel, DocumentChunkMapper documentChunkMapper) {
+        this.embeddingModel = embeddingModel;
         this.documentChunkMapper = documentChunkMapper;
     }
 
@@ -42,12 +43,13 @@ public class RagSearchService {
 
             // Step 1: 对查询进行 Embedding
             log.info("  → [Step 1] 对查询进行 Embedding");
-            String queryEmbedding = getQueryEmbedding(query);
-            log.info("  ✓ 查询向量化成功");
+            float[] queryEmbedding = embeddingModel.embed(query);
+            String queryVector = convertToVectorFormat(queryEmbedding);
+            log.info("  ✓ 查询向量化成功 (维度: {})", queryEmbedding.length);
 
             // Step 2: 向量检索（PostgreSQL pgvector）
             log.info("  → [Step 2] 向量检索（从 PostgreSQL 检索）");
-            List<DocumentChunkEntity> candidates = documentChunkMapper.searchByVector(queryEmbedding, topK * 2);
+            List<DocumentChunkEntity> candidates = documentChunkMapper.searchByVector(queryVector, topK * 2);
             log.info("  ✓ 检索到 {} 个候选文档", candidates != null ? candidates.size() : 0);
 
             if (candidates == null || candidates.isEmpty()) {
@@ -76,23 +78,15 @@ public class RagSearchService {
     }
 
     /**
-     * 对查询进行 Embedding
-     * TODO: 调用 Python 微服务获取真实向量
+     * 将向量数组转换为 pgvector 格式
      */
-    private String getQueryEmbedding(String query) {
-        // 暂时返回 Mock 向量
-        List<Double> mockVector = new ArrayList<>();
-        for (int i = 0; i < 1536; i++) {
-            mockVector.add(Math.random());
-        }
-
+    private String convertToVectorFormat(float[] embedding) {
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < mockVector.size(); i++) {
+        for (int i = 0; i < embedding.length; i++) {
             if (i > 0) sb.append(",");
-            sb.append(String.format("%.6f", mockVector.get(i)));
+            sb.append(String.format("%.6f", embedding[i]));
         }
         sb.append("]");
-
         return sb.toString();
     }
 

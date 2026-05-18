@@ -1,5 +1,7 @@
 package com.example.aitest.service;
 
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.example.aitest.entity.DocumentChunkEntity;
 import com.example.aitest.entity.DocumentEntity;
 import com.example.aitest.mapper.DocumentChunkMapper;
@@ -13,7 +15,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -57,6 +62,21 @@ public class DocumentService {
             log.info("║ 文件大小: {} 字节", file.getSize());
             log.info("╚═══════════════════════════════════════════════════════════════");
 
+            // Step 0: 计算文件哈希并检查重复上传
+            log.info("  → [Step 0] 计算文件 SHA-256 并检查重复上传");
+            String fileHash = calculateFileHash(file);
+            DocumentEntity existingDoc = documentMapper.selectOne(new QueryWrapper<DocumentEntity>()
+                    .eq("file_hash", fileHash)
+                    .ne("status", "failed")
+                    .last("LIMIT 1"));
+            if (existingDoc != null) {
+                log.warn("  ✗ 检测到重复文档，已有文档ID: {}", existingDoc.getDocId());
+                throw new IllegalArgumentException(String.format(
+                        "重复文件：该文档已上传过，已有文档ID=%s，文件名=%s，状态=%s",
+                        existingDoc.getDocId(), existingDoc.getFileName(), existingDoc.getStatus()));
+            }
+            log.info("  ✓ 文件未重复，SHA-256: {}", fileHash);
+
             // Step 1: 保存文件
             log.info("  → [Step 1] 保存文件到本地");
             String docId = UUID.randomUUID().toString();
@@ -70,6 +90,7 @@ public class DocumentService {
                     .fileName(file.getOriginalFilename())
                     .fileType(getFileType(file.getOriginalFilename()))
                     .fileSize(file.getSize())
+                    .fileHash(fileHash)
                     .filePath(filePath)
                     .status("processing")
                     .createdAt(LocalDateTime.now())
@@ -118,7 +139,8 @@ public class DocumentService {
                 doc.setChunkCount(chunks.size());
                 doc.setStatus("vectorizing");
                 doc.setUpdatedAt(LocalDateTime.now());
-                documentMapper.updateById(doc);
+                documentMapper.update(doc, new UpdateWrapper<DocumentEntity>()
+                        .eq("doc_id", doc.getDocId()));
 
                 // 异步向量化
                 vectorizationService.vectorizeChunksAsync(doc.getDocId(), chunks);
@@ -126,7 +148,8 @@ public class DocumentService {
                 // 向量化完成后更新状态
                 doc.setStatus("vectorized");
                 doc.setUpdatedAt(LocalDateTime.now());
-                documentMapper.updateById(doc);
+                documentMapper.update(doc, new UpdateWrapper<DocumentEntity>()
+                        .eq("doc_id", doc.getDocId()));
                 log.info("  ✓ 文档处理完成");
 
             } catch (Exception e) {
@@ -134,7 +157,8 @@ public class DocumentService {
                 doc.setStatus("failed");
                 doc.setErrorMessage(e.getMessage());
                 doc.setUpdatedAt(LocalDateTime.now());
-                documentMapper.updateById(doc);
+                documentMapper.update(doc, new UpdateWrapper<DocumentEntity>()
+                        .eq("doc_id", doc.getDocId()));
             }
         }).start();
     }
@@ -147,6 +171,19 @@ public class DocumentService {
         Path filePath = Paths.get(UPLOAD_DIR, fileName);
         Files.write(filePath, file.getBytes());
         return filePath.toString();
+    }
+
+    /**
+     * 计算上传文件 SHA-256，用于重复文件校验
+     */
+    private String calculateFileHash(MultipartFile file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashBytes = digest.digest(file.getBytes());
+            return HexFormat.of().formatHex(hashBytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("当前 JDK 不支持 SHA-256 算法", e);
+        }
     }
 
     /**
@@ -170,6 +207,7 @@ public class DocumentService {
      * 获取文档详情
      */
     public DocumentEntity getDocument(String docId) {
-        return documentMapper.selectById(docId);
+        return documentMapper.selectOne(new QueryWrapper<DocumentEntity>()
+                .eq("doc_id", docId));
     }
 }

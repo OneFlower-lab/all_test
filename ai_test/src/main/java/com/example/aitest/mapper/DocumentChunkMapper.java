@@ -5,6 +5,7 @@ import com.example.aitest.entity.DocumentChunkEntity;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -36,4 +37,13 @@ public interface DocumentChunkMapper extends BaseMapper<DocumentChunkEntity> {
      */
     @Select("SELECT * FROM document_chunk WHERE doc_id = #{docId} ORDER BY chunk_index")
     List<DocumentChunkEntity> getChunksByDocId(@Param("docId") String docId);
+
+    /**
+     * 更新分块向量
+     * pgvector 列不能通过 MyBatis-Plus 默认 updateById 直接写入字符串，需要显式转成 vector 类型
+     */
+    @Update("UPDATE document_chunk " +
+            "SET embedding = #{embedding}::vector, vectorized = 1, updated_at = CURRENT_TIMESTAMP " +
+            "WHERE id = #{id}")
+    int updateEmbedding(@Param("id") Long id, @Param("embedding") String embedding);
 }

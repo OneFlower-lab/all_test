@@ -1,6 +1,7 @@
 package com.example.aitest.tool;
 
-import com.example.aitest.rag.VectorStoreService;
+import com.example.aitest.entity.DocumentChunkEntity;
+import com.example.aitest.service.RagSearchService;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -13,10 +14,10 @@ import java.util.function.Function;
 @Component
 public class RagTool {
 
-    private final VectorStoreService vectorStoreService;
+    private final RagSearchService ragSearchService;
 
-    public RagTool(VectorStoreService vectorStoreService) {
-        this.vectorStoreService = vectorStoreService;
+    public RagTool(RagSearchService ragSearchService) {
+        this.ragSearchService = ragSearchService;
     }
 
     public record SearchRequest(String query) {}
@@ -27,16 +28,11 @@ public class RagTool {
      */
     public Function<SearchRequest, String> search() {
         return request -> {
-            List<String> results = vectorStoreService.search(request.query(), 3);
+            List<DocumentChunkEntity> results = ragSearchService.search(request.query(), 3);
             if (results.isEmpty()) {
                 return String.format("检索到与【%s】相关的文档片段：暂无数据，请先上传研报文档。", request.query());
             }
-            StringBuilder sb = new StringBuilder();
-            sb.append(String.format("检索到与【%s】相关的 %d 条文档片段：\n", request.query(), results.size()));
-            for (int i = 0; i < results.size(); i++) {
-                sb.append(String.format("%d. %s\n", i + 1, results.get(i)));
-            }
-            return sb.toString();
+            return formatResults(request.query(), results);
         };
     }
 
@@ -45,16 +41,25 @@ public class RagTool {
      */
     public Function<SearchReportsRequest, String> searchReports() {
         return request -> {
-            List<String> results = vectorStoreService.search(request.stockCode(), 3);
+            List<DocumentChunkEntity> results = ragSearchService.search(request.stockCode(), 3);
             if (results.isEmpty()) {
                 return String.format("关于 %s 的研报：暂无数据，请先上传研报文档。", request.stockCode());
             }
-            StringBuilder sb = new StringBuilder();
-            sb.append(String.format("关于 %s 的研报摘要：\n", request.stockCode()));
-            for (int i = 0; i < results.size(); i++) {
-                sb.append(String.format("%d. %s\n", i + 1, results.get(i)));
-            }
-            return sb.toString();
+            return formatResults(request.stockCode(), results);
         };
+    }
+
+    private String formatResults(String query, List<DocumentChunkEntity> results) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format("【知识库检索结果】查询：%s，共找到 %d 条相关文档片段：\n", query, results.size()));
+        for (int i = 0; i < results.size(); i++) {
+            DocumentChunkEntity result = results.get(i);
+            sb.append(String.format("\n%d. 文档ID：%s\n", i + 1, result.getDocId()));
+            if (result.getSimilarity() != null) {
+                sb.append(String.format("   向量距离：%.4f\n", result.getSimilarity()));
+            }
+            sb.append("   内容片段：").append(result.getContent()).append("\n");
+        }
+        return sb.toString();
     }
 }
